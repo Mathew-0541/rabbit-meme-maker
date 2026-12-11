@@ -10,3 +10,5 @@
 .grip[data-mode="rotate"]::after{border-radius:50%}
 .grip[data-mode="rotate"]::before{content:"";position:absolute;top:50%;left:50%;height:23px;border-left:1.5px solid #3979fa}
 @media(max-width:800px){#board{max-width:350px}}
+.corner-rotate{position:absolute;width:52px;height:52px;pointer-events:auto;touch-action:none;clip-path:polygon(50% 28%,100% 28%,100% 100%,28% 100%,28% 50%,50% 50%);cursor:url("rotate.svg") 12 12,grab}
+.grip{z-index:1}

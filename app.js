@@ -111,6 +111,16 @@ for (const [x,y] of [...axes,[0,-2]]) {
     }
     draw();
   };
+  if (!rotate && x && y) {
+    const zone = document.createElement('span');
+    zone.className = 'corner-rotate';
+    zone.dataset.mode = 'rotate';
+    zone.setAttribute('aria-hidden','true');
+    zone.style.left = grip.style.left;
+    zone.style.top = grip.style.top;
+    zone.style.transform = 'translate(-50%, -50%) scale(' + x + ',' + y + ')';
+    frame.append(zone);
+  }
   frame.append(grip);
 }
 function syncFrame() {
@@ -134,7 +144,7 @@ function turn(x,y,a) {
 const limit = value => Math.max(.06,Math.min(15,value));
 board.onpointerdown = e => {
   if (e.button !== 0 || drag) return;
-  const p = point(e), grip = e.target.closest('.grip');
+  const p = point(e), grip = e.target.closest('[data-mode]');
   if (!grip) {
     const hit = [...layers].reverse().find(item => {
       const local = turn(p.x-item.x,p.y-item.y,-item.angle*Math.PI/180), m = metrics(item);

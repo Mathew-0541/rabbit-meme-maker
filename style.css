@@ -14,3 +14,9 @@
 .grip{z-index:1}
 .upload-hint{margin:8px 0 0;color:#62556f;font-size:14px;word-break:keep-all}
 #resetColors{margin-top:8px;font-size:14px;padding:6px 10px}
+.layer-row{display:flex;align-items:stretch;gap:5px;position:relative;margin:6px 0}
+.layer-row .layer{margin:0;min-width:0;flex:1}
+.layer-handle{touch-action:none;cursor:grab;user-select:none;color:#725a90;padding:4px 9px;font-size:20px}
+.reordering .layer-handle{cursor:grabbing;background:#eee4fc}
+.insert-before::before,.insert-after::after{content:"";position:absolute;height:3px;border-radius:3px;left:0;right:0;background:#7044ce;pointer-events:none}
+.insert-before::before{top:-5px}.insert-after::after{bottom:-5px}

@@ -29,7 +29,14 @@ function draw(target = ctx) {
       target.textAlign = 'center';
       target.textBaseline = 'middle';
       target.fillStyle = item.color;
-      m.lines.forEach((line,i) => target.fillText(line, 0, -m.h/2 + (i+.5)*m.step));
+      target.strokeStyle = item.outlineColor ?? '#ffffff';
+      target.lineWidth = m.step / 10;
+      target.lineJoin = 'round';
+      m.lines.forEach((line,i) => {
+        const y = -m.h/2 + (i+.5)*m.step;
+        if (item.outline) target.strokeText(line, 0, y);
+        target.fillText(line, 0, y);
+      });
     }
     target.restore();
   }
@@ -42,8 +49,69 @@ function list() {
     b.setAttribute('aria-pressed', String(selected === item));
     b.textContent = (item.type === 'text' ? 'Ｔ　' : '▧　') + (item.value || '빈 문구');
     b.onclick = () => select(item);
-    return b;
+    const row = document.createElement('div');
+    row.className = 'layer-row';
+    const handle = document.createElement('button');
+    handle.className = 'layer-handle';
+    handle.textContent = '⠿';
+    handle.title = '끌거나 위아래 방향키로 순서 변경';
+    handle.setAttribute('aria-label', (item.value || '빈 문구') + ' 순서 변경');
+    handle.onpointerdown = e => startLayerDrag(e, row, item);
+    handle.onkeydown = e => {
+      if (!['ArrowUp','ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const index = layers.indexOf(item) + (e.key === 'ArrowUp' ? 1 : -1);
+      if (index < 0 || index >= layers.length) return;
+      moveLayer(item, index);
+      el('layers').children[layers.length-1-index].querySelector('.layer-handle').focus();
+    };
+    row.append(handle, b);
+    return row;
   }));
+}
+function moveLayer(item, index) {
+  layers.splice(layers.indexOf(item), 1);
+  layers.splice(index, 0, item);
+  select(item);
+  draw();
+}
+function startLayerDrag(e, row, item) {
+  if (!e.isPrimary || e.button !== 0) return;
+  const handle = e.currentTarget;
+  const container = el('layers');
+  const rows = [...container.children].filter(other => other !== row);
+  function insertionIndex(event) {
+    const bounds = container.getBoundingClientRect();
+    if (event.clientX < bounds.left-12 || event.clientX > bounds.right+12 ||
+        event.clientY < bounds.top-24 || event.clientY > bounds.bottom+24) return -1;
+    return rows.filter(other => {
+      const r = other.getBoundingClientRect();
+      return event.clientY >= r.top + r.height/2;
+    }).length;
+  }
+  function clearMarkers() {
+    for (const other of rows) other.classList.remove('insert-before','insert-after');
+  }
+  row.classList.add('reordering');
+  handle.setPointerCapture(e.pointerId);
+  handle.onpointermove = event => {
+    if (event.pointerId !== e.pointerId) return;
+    clearMarkers();
+    const index = insertionIndex(event);
+    if (index < 0 || !rows.length) return;
+    if (index === rows.length) rows.at(-1).classList.add('insert-after');
+    else rows[index].classList.add('insert-before');
+  };
+  function finish(event) {
+    if (event.pointerId !== e.pointerId) return;
+    clearMarkers();
+    row.classList.remove('reordering');
+    handle.onpointerup = handle.onpointermove = handle.onlostpointercapture = null;
+    const index = insertionIndex(event);
+    if (event.type === 'pointerup' && index >= 0 && row.isConnected)
+      moveLayer(item, rows.length-index);
+  }
+  handle.onpointerup = handle.onlostpointercapture = finish;
 }
 function select(item) {
   selected = item;
@@ -59,6 +127,10 @@ function select(item) {
   el('removeBgRow').hidden = isText;
   el('removeBg').checked = !!item.clean;
   if (isText) {
+    el('outline').checked = !!item.outline;
+    el('outlineOptions').hidden = !item.outline;
+    el('outlineColor').value = item.outlineColor ?? '#ffffff';
+    el('outlineHex').value = el('outlineColor').value.toUpperCase();
     el('caption').value = item.value;
     el('color').value = item.color;
     el('hex').value = item.color.toUpperCase();
@@ -81,6 +153,16 @@ base.src = templateURL;
 el('addText').onclick = () => {addText(); el('caption').focus(); el('caption').select();};
 el('caption').oninput = e => { selected.value = e.target.value; list(); draw(); };
 el('color').oninput = e => { selected.color = e.target.value; el('hex').value = selected.color.toUpperCase(); draw(); };
+el('outline').onchange = e => {
+  selected.outline = e.target.checked;
+  el('outlineOptions').hidden = !selected.outline;
+  draw();
+};
+el('outlineColor').oninput = e => {
+  selected.outlineColor = e.target.value;
+  el('outlineHex').value = selected.outlineColor.toUpperCase();
+  draw();
+};
 el('del').onclick = () => {layers.splice(layers.indexOf(selected),1); select(layers.at(-1)); draw();};
 function syncColorControls(item) {
   el('hue').value = item.hue ?? 0;

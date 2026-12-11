@@ -202,12 +202,21 @@ async function insert(files) {
 }
 el('file').onchange = e => {insert([...e.target.files]); e.target.value='';};
 for (const id of ['drop','addImage']) el(id).onclick=()=>el('file').click();
-for (const id of ['drop','stage']) {
-  const zone=el(id);
-  zone.ondragover=e=>{e.preventDefault();zone.classList.add('over');};
-  zone.ondragleave=()=>zone.classList.remove('over');
-  zone.ondrop=e=>{e.preventDefault();zone.classList.remove('over');insert([...e.dataTransfer.files]);};
-}
+document.addEventListener('dragover', e => {
+  if (!e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  el('stage').classList.add('over');
+});
+document.addEventListener('dragleave', e => {
+  if (!e.relatedTarget) el('stage').classList.remove('over');
+});
+document.addEventListener('drop', e => {
+  el('stage').classList.remove('over');
+  if (!e.dataTransfer.files.length) return;
+  e.preventDefault();
+  insert([...e.dataTransfer.files]);
+});
 function clearBackground(src) {
   const out=document.createElement('canvas'), w=out.width=src.width, h=out.height=src.height;
   const g=out.getContext('2d'); g.drawImage(src,0,0);

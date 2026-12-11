@@ -12,3 +12,4 @@
 @media(max-width:800px){#board{max-width:350px}}
 .corner-rotate{position:absolute;width:52px;height:52px;pointer-events:auto;touch-action:none;clip-path:polygon(50% 28%,100% 28%,100% 100%,28% 100%,28% 50%,50% 50%);cursor:url("rotate.svg") 12 12,grab}
 .grip{z-index:1}
+.upload-hint{margin:8px 0 0;color:#62556f;font-size:14px;word-break:keep-all}

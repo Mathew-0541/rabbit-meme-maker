@@ -23,6 +23,7 @@ function draw(target = ctx) {
     target.rotate(item.angle * Math.PI / 180);
     target.scale(item.sx ?? 1, item.sy ?? 1);
     if (item.type === 'image') {
+      target.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
       target.drawImage(colorAdjustedImage(item), -m.w/2, -m.h/2, m.w, m.h);
     } else {
       target.font = ctx.font;
@@ -293,6 +294,7 @@ board.onpointerdown = e => {
   const item = selected;
   drag = {item,id:e.pointerId,mode:grip?.dataset.mode ?? 'move',p,x:item.x,y:item.y,
     sx:item.sx ?? 1,sy:item.sy ?? 1,angle:item.angle*Math.PI/180,
+    flipX:!!item.flipX,flipY:!!item.flipY,
     hx:Number(grip?.dataset.x),hy:Number(grip?.dataset.y),...metrics(item)};
   board.setPointerCapture(e.pointerId);
   e.preventDefault();
@@ -310,12 +312,25 @@ board.onpointermove = e => {
   } else {
     const local=turn(p.x-d.p.x,p.y-d.p.y,-d.angle);
     const vx=d.hx*d.w*d.sx, vy=d.hy*d.h*d.sy;
-    let factor=1+(local.x*vx+local.y*vy)/(vx*vx+vy*vy);
+    const widthRatio = vx ? 1 + local.x/vx : 1;
+    const heightRatio = vy ? 1 + local.y/vy : 1;
+    const crossX = item.type === 'image' && widthRatio < 0;
+    const crossY = item.type === 'image' && heightRatio < 0;
+    const signedX = crossX ? -widthRatio : widthRatio;
+    const signedY = crossY ? -heightRatio : heightRatio;
+    let factor=(signedX*vx*vx+signedY*vy*vy)/(vx*vx+vy*vy);
+    if (item.type === 'image') {
+      item.flipX = d.flipX !== crossX;
+      item.flipY = d.flipY !== crossY;
+    }
     const scales=[...(d.hx?[d.sx]:[]),...(d.hy?[d.sy]:[])];
     factor=Math.max(.06/Math.min(...scales),Math.min(15/Math.max(...scales),factor));
     item.sx=d.hx ? d.sx*factor : d.sx;
     item.sy=d.hy ? d.sy*factor : d.sy;
-    const offset=turn(d.hx*d.w*(item.sx-d.sx)/2,d.hy*d.h*(item.sy-d.sy)/2,d.angle);
+    // Keep the opposite grip anchored even when the dragged grip crosses it.
+    const spanX = crossX ? -item.sx : item.sx;
+    const spanY = crossY ? -item.sy : item.sy;
+    const offset=turn(d.hx*d.w*(spanX-d.sx)/2,d.hy*d.h*(spanY-d.sy)/2,d.angle);
     item.x=d.x+offset.x;
     item.y=d.y+offset.y;
   }

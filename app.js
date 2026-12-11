@@ -148,6 +148,7 @@ base.onload = () => {
   el('dimensions').textContent = canvas.width + ' × ' + canvas.height + ' px';
   addText('지금 뭐라고?');
   el('save').disabled = false;
+  el('copyImage').disabled = false;
 };
 base.src = templateURL;
 el('addText').onclick = () => {addText(); el('caption').focus(); el('caption').select();};
@@ -402,12 +403,47 @@ function clearBackground(src) {
   g.putImageData(pixels,0,0); return out;
 }
 el('removeBg').onchange=e=>{selected.clean=e.target.checked?clearBackground(selected.source):null;draw();};
-el('save').onclick=()=>{
+function exportPng() {
   cancelAnimationFrame(colorFrame);
   draw();
-  canvas.toBlob(blob=>{
-  if(!blob){el('status').textContent='PNG를 저장할 수 없습니다.';return;}
-  const a=document.createElement('a'),url=URL.createObjectURL(blob);
-  a.href=url;a.download='토끼짤.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
-  },'image/png');
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG 변환 실패')), 'image/png');
+  });
+}
+el('save').onclick = async () => {
+  try {
+    const url = URL.createObjectURL(await exportPng());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '토끼짤.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch {
+    el('status').textContent = 'PNG를 저장할 수 없습니다.';
+  }
+};
+let copyNoticeTimer;
+function showCopyNotice(message) {
+  clearTimeout(copyNoticeTimer);
+  el('copyStatus').textContent = message;
+  copyNoticeTimer = setTimeout(() => { el('copyStatus').textContent = ''; }, 6000);
+}
+el('copyImage').onclick = async () => {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    showCopyNotice('이 브라우저에서는 이미지 복사를 지원하지 않아요. PNG 저장을 이용해 주세요.');
+    return;
+  }
+  const button = el('copyImage');
+  button.disabled = true;
+  try {
+    // Start the clipboard write during the click, before PNG encoding completes.
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': exportPng() })]);
+    showCopyNotice('이미지를 복사했어요. 원하는 곳에 붙여넣으세요.');
+  } catch (error) {
+    showCopyNotice(error.name === 'NotAllowedError'
+      ? '브라우저에서 클립보드 접근을 허용한 뒤 다시 눌러 주세요.'
+      : '이미지를 복사하지 못했어요. 다시 시도해 주세요.');
+  } finally {
+    button.disabled = false;
+  }
 };

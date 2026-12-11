@@ -23,3 +23,4 @@
 .export-actions{position:relative;display:flex;align-items:center;gap:8px}
 #copyStatus:not(:empty){position:absolute;top:calc(100% + 6px);right:0;z-index:4;width:max-content;max-width:min(320px,85vw);padding:9px 13px;border-radius:8px;background:#302736;color:white;font-size:14px;box-shadow:0 2px 8px #30273626}
 @media(max-width:480px){header{padding:0 10px}.brand{gap:6px;font-size:16px}.mark{width:29px;height:29px;font-size:24px}.export-actions{gap:4px}.export-actions button{padding:8px;font-size:13px}}
+.site-credit{text-align:center;padding:0 16px 24px;font-size:14px;color:#716b7c}

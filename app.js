@@ -21,6 +21,7 @@ function draw(target = ctx) {
     target.save();
     target.translate(item.x, item.y);
     target.rotate(item.angle * Math.PI / 180);
+    target.scale(item.sx ?? 1, item.sy ?? 1);
     if (item.type === 'image') {
       target.drawImage(item.clean || item.source, -m.w/2, -m.h/2, m.w, m.h);
     } else {
@@ -32,6 +33,7 @@ function draw(target = ctx) {
     }
     target.restore();
   }
+  syncFrame();
 }
 function list() {
   el('layers').replaceChildren(...[...layers].reverse().map(item => {
@@ -45,6 +47,7 @@ function list() {
 }
 function select(item) {
   selected = item;
+  syncFrame();
   list();
   el('properties').hidden = !item;
   el('del').disabled = !item;
@@ -53,11 +56,6 @@ function select(item) {
   el('textOptions').hidden = !isText;
   el('removeBgRow').hidden = isText;
   el('removeBg').checked = !!item.clean;
-  el('size').max = isText ? 120 : 300;
-  el('size').value = item.size;
-  el('rotation').value = item.angle;
-  el('angleOut').value = item.angle + '°';
-  el('sizeOut').value = item.size + (isText ? ' px' : '%');
   if (isText) {
     el('caption').value = item.value;
     el('color').value = item.color;
@@ -81,29 +79,102 @@ base.src = templateURL;
 el('addText').onclick = () => {addText(); el('caption').focus(); el('caption').select();};
 el('caption').oninput = e => { selected.value = e.target.value; list(); draw(); };
 el('color').oninput = e => { selected.color = e.target.value; el('hex').value = selected.color.toUpperCase(); draw(); };
-for (const [id,key] of [['size','size'],['rotation','angle']]) {
-  el(id).oninput = e => {selected[key] = Number(e.target.value); select(selected); draw();};
-}
 el('del').onclick = () => {layers.splice(layers.indexOf(selected),1); select(layers.at(-1)); draw();};
 function point(e) {
   const r = canvas.getBoundingClientRect();
   return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};
 }
-canvas.onpointerdown = e => {
-  const p = point(e);
-  const hit = [...layers].reverse().find(item => {
-    const dx=p.x-item.x, dy=p.y-item.y, a=item.angle*Math.PI/180, m=metrics(item);
-    return Math.abs(dx*Math.cos(a)+dy*Math.sin(a)) <= m.w/2+5 && Math.abs(dy*Math.cos(a)-dx*Math.sin(a)) <= m.h/2+5;
-  });
-  if (hit) { select(hit); drag={x:p.x-hit.x,y:p.y-hit.y,id:e.pointerId}; canvas.setPointerCapture(e.pointerId); }
+const board = el('board'), frame = el('frame');
+const axes = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+const cursors = ['ew-resize','nwse-resize','ns-resize','nesw-resize'];
+for (const [x,y] of [...axes,[0,-2]]) {
+  const grip = document.createElement('button');
+  const rotate = y === -2;
+  grip.className = 'grip';
+  grip.dataset.mode = rotate ? 'rotate' : 'resize';
+  grip.dataset.x = x;
+  grip.dataset.y = y;
+  grip.setAttribute('aria-label', rotate ? '회전' : [y<0?'위':y>0?'아래':'',x<0?'왼쪽':x>0?'오른쪽':'','크기 조절'].filter(Boolean).join(' '));
+  if (!rotate) {
+    grip.style.left = (x+1)*50+'%';
+    grip.style.top = (y+1)*50+'%';
+  }
+  grip.onkeydown = e => {
+    if (!selected || !['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].includes(e.key)) return;
+    e.preventDefault();
+    const sign = ['ArrowUp','ArrowRight'].includes(e.key) ? 1 : -1;
+    if (rotate) selected.angle += sign * (e.shiftKey ? 15 : 1);
+    else {
+      const factor = 1.05 ** sign;
+      if (x) selected.sx = limit((selected.sx ?? 1)*factor);
+      if (y) selected.sy = limit((selected.sy ?? 1)*factor);
+    }
+    draw();
+  };
+  frame.append(grip);
+}
+function syncFrame() {
+  frame.hidden = !selected;
+  if (!selected) return;
+  const {w,h} = metrics(selected);
+  frame.style.left = selected.x / canvas.width * 100 + '%';
+  frame.style.top = selected.y / canvas.height * 100 + '%';
+  frame.style.width = w * (selected.sx ?? 1) / canvas.width * 100 + '%';
+  frame.style.height = h * (selected.sy ?? 1) / canvas.height * 100 + '%';
+  frame.style.transform = 'translate(-50%,-50%) rotate(' + selected.angle + 'deg)';
+  for (const grip of frame.children) {
+    if (grip.dataset.mode === 'rotate') continue;
+    const angle = selected.angle + Math.atan2(+grip.dataset.y,+grip.dataset.x)*180/Math.PI;
+    grip.style.cursor = cursors[(Math.round(angle/45)%4+4)%4];
+  }
+}
+function turn(x,y,a) {
+  return {x:x*Math.cos(a)-y*Math.sin(a), y:x*Math.sin(a)+y*Math.cos(a)};
+}
+const limit = value => Math.max(.06,Math.min(15,value));
+board.onpointerdown = e => {
+  if (e.button !== 0 || drag) return;
+  const p = point(e), grip = e.target.closest('.grip');
+  if (!grip) {
+    const hit = [...layers].reverse().find(item => {
+      const local = turn(p.x-item.x,p.y-item.y,-item.angle*Math.PI/180), m = metrics(item);
+      return Math.abs(local.x) <= m.w*(item.sx ?? 1)/2+4 && Math.abs(local.y) <= m.h*(item.sy ?? 1)/2+4;
+    });
+    select(hit);
+    if (!hit) return;
+  }
+  const item = selected;
+  drag = {item,id:e.pointerId,mode:grip?.dataset.mode ?? 'move',p,x:item.x,y:item.y,
+    sx:item.sx ?? 1,sy:item.sy ?? 1,angle:item.angle*Math.PI/180,
+    hx:Number(grip?.dataset.x),hy:Number(grip?.dataset.y),...metrics(item)};
+  board.setPointerCapture(e.pointerId);
+  e.preventDefault();
 };
-canvas.onpointermove = e => {
-  if (drag?.id !== e.pointerId) return;
-  const p=point(e);
-  selected.x=Math.max(0,Math.min(canvas.width,p.x-drag.x));
-  selected.y=Math.max(0,Math.min(canvas.height,p.y-drag.y)); draw();
+board.onpointermove = e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const d=drag, item=d.item, p=point(e);
+  if (d.mode === 'move') {
+    item.x=Math.max(0,Math.min(canvas.width,d.x+p.x-d.p.x));
+    item.y=Math.max(0,Math.min(canvas.height,d.y+p.y-d.p.y));
+  } else if (d.mode === 'rotate') {
+    const delta=Math.atan2(p.y-d.y,p.x-d.x)-Math.atan2(d.p.y-d.y,d.p.x-d.x);
+    const degrees=(d.angle+delta)*180/Math.PI;
+    item.angle=e.shiftKey ? Math.round(degrees/15)*15 : degrees;
+  } else {
+    const local=turn(p.x-d.p.x,p.y-d.p.y,-d.angle);
+    const vx=d.hx*d.w*d.sx, vy=d.hy*d.h*d.sy;
+    let factor=1+(local.x*vx+local.y*vy)/(vx*vx+vy*vy);
+    const scales=[...(d.hx?[d.sx]:[]),...(d.hy?[d.sy]:[])];
+    factor=Math.max(.06/Math.min(...scales),Math.min(15/Math.max(...scales),factor));
+    item.sx=d.hx ? d.sx*factor : d.sx;
+    item.sy=d.hy ? d.sy*factor : d.sy;
+    const offset=turn(d.hx*d.w*(item.sx-d.sx)/2,d.hy*d.h*(item.sy-d.sy)/2,d.angle);
+    item.x=d.x+offset.x;
+    item.y=d.y+offset.y;
+  }
+  draw();
 };
-canvas.onlostpointercapture = () => {drag=null;};
+board.onlostpointercapture = () => {drag=null;};
 async function insert(files) {
   const failures=[];
   for (const file of files) {

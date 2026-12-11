@@ -23,7 +23,7 @@ function draw(target = ctx) {
     target.rotate(item.angle * Math.PI / 180);
     target.scale(item.sx ?? 1, item.sy ?? 1);
     if (item.type === 'image') {
-      target.drawImage(item.clean || item.source, -m.w/2, -m.h/2, m.w, m.h);
+      target.drawImage(colorAdjustedImage(item), -m.w/2, -m.h/2, m.w, m.h);
     } else {
       target.font = ctx.font;
       target.textAlign = 'center';
@@ -54,6 +54,8 @@ function select(item) {
   if (!item) return;
   const isText = item.type === 'text';
   el('textOptions').hidden = !isText;
+  el('imageColors').hidden = isText;
+  if (!isText) syncColorControls(item);
   el('removeBgRow').hidden = isText;
   el('removeBg').checked = !!item.clean;
   if (isText) {
@@ -80,6 +82,58 @@ el('addText').onclick = () => {addText(); el('caption').focus(); el('caption').s
 el('caption').oninput = e => { selected.value = e.target.value; list(); draw(); };
 el('color').oninput = e => { selected.color = e.target.value; el('hex').value = selected.color.toUpperCase(); draw(); };
 el('del').onclick = () => {layers.splice(layers.indexOf(selected),1); select(layers.at(-1)); draw();};
+function syncColorControls(item) {
+  el('hue').value = item.hue ?? 0;
+  el('saturation').value = item.saturation ?? 100;
+  el('hueValue').value = el('hue').value + '°';
+  el('saturationValue').value = el('saturation').value + '%';
+  el('resetColors').disabled = !item.hue && (item.saturation ?? 100) === 100;
+}
+let colorFrame = 0;
+function setColors(hue, saturation) {
+  if (selected?.type !== 'image') return;
+  selected.hue = hue;
+  selected.saturation = saturation;
+  selected.colorCache = null;
+  syncColorControls(selected);
+  cancelAnimationFrame(colorFrame);
+  colorFrame = requestAnimationFrame(() => draw());
+}
+for (const id of ['hue', 'saturation']) {
+  el(id).oninput = () => setColors(Number(el('hue').value), Number(el('saturation').value));
+}
+el('resetColors').onclick = () => setColors(0, 100);
+
+function colorAdjustedImage(item) {
+  const source = item.clean || item.source;
+  const saturation = (item.saturation ?? 100) / 100;
+  if (!item.hue && saturation === 1) return source;
+  if (item.colorCache?.source === source) return item.colorCache.surface;
+  const surface = document.createElement('canvas');
+  surface.width = source.width;
+  surface.height = source.height;
+  const g = surface.getContext('2d');
+  if ('filter' in g) {
+    g.filter = 'hue-rotate(' + (item.hue || 0) + 'deg) saturate(' + saturation + ')';
+    g.drawImage(source, 0, 0);
+  } else {
+    // Rotate hue around luminance using the CSS hue-rotate coefficients.
+    const angle = (item.hue || 0) * Math.PI / 180;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const pixels = source.getContext('2d').getImageData(0, 0, source.width, source.height);
+    const d = pixels.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], green = d[i+1], b = d[i+2];
+      const luma = .213*r + .715*green + .072*b;
+      d[i] = luma + saturation*(c*(r-luma) + s*(b-luma));
+      d[i+1] = luma + saturation*(c*(green-luma) + s*(.143*r+.14*green-.283*b));
+      d[i+2] = luma + saturation*(c*(b-luma) + s*(luma-r));
+    }
+    g.putImageData(pixels, 0, 0);
+  }
+  item.colorCache = { source, surface };
+  return surface;
+}
 function point(e) {
   const r = canvas.getBoundingClientRect();
   return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};
@@ -202,6 +256,20 @@ async function insert(files) {
 }
 el('file').onchange = e => {insert([...e.target.files]); e.target.value='';};
 for (const id of ['drop','addImage']) el(id).onclick=()=>el('file').click();
+document.addEventListener('paste', e => {
+  const data = e.clipboardData;
+  if (!data) return;
+  let images = [...data.files].filter(file => file.type.startsWith('image/'));
+  if (!images.length) {
+    images = [...data.items]
+      .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+      .map(item => item.getAsFile())
+      .filter(Boolean);
+  }
+  if (!images.length) return;
+  e.preventDefault();
+  insert(images);
+});
 document.addEventListener('dragover', e => {
   if (!e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
@@ -252,8 +320,12 @@ function clearBackground(src) {
   g.putImageData(pixels,0,0); return out;
 }
 el('removeBg').onchange=e=>{selected.clean=e.target.checked?clearBackground(selected.source):null;draw();};
-el('save').onclick=()=>canvas.toBlob(blob=>{
+el('save').onclick=()=>{
+  cancelAnimationFrame(colorFrame);
+  draw();
+  canvas.toBlob(blob=>{
   if(!blob){el('status').textContent='PNG를 저장할 수 없습니다.';return;}
   const a=document.createElement('a'),url=URL.createObjectURL(blob);
   a.href=url;a.download='토끼짤.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
-},'image/png');
+  },'image/png');
+};

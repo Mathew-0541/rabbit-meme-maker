@@ -23,7 +23,7 @@ if(/Mac|iPhone|iPad/.test(navigator.platform))el('pasteKey').textContent='⌘ + 
 const tabs=[...document.querySelectorAll('button[role=tab]')];
 const ink='#24232d';
 const templates={
-  rise:{name:'이거 뜬다.',w:1254,h:1254,x:.295,y:.715,sz:72},
+  rise:{name:'이거 뜬다.',w:454,h:450,x:.295,y:.715,sz:26},
   star:{name:'별말씀을!',w:1050,h:738,x:.5,y:.79,sz:58},
   rabbit:{name:'하아?하아???',w:734,h:800,x:.325,y:.35,sz:52}
 };
@@ -41,18 +41,9 @@ function notify(msg){
   clearTimeout(timer); el('status').textContent=msg;
   timer=setTimeout(()=>el('status').textContent='',3400);
 }
-// The speech balloon and its original two-line lettering are part of the locked backdrop.
-// Outlined lettering keeps the shape and punctuation consistent without installing a font.
-function drawLettering(g) {
-  g.save();
-  g.strokeStyle='#050505';g.fillStyle='#050505';g.lineJoin=g.lineCap='round';g.lineWidth=13;
-  g.stroke(new Path2D('M544 84C522 84 522 141 544 141S565 84 544 84Z M581 83V145 M600 86H626V141 M657 83V145 M644 112H657 M539 178H519V195H539 M573 178H553V195H573 M513 211H579 M520 230V241H571 M620 179H594V236H622 M641 176V242 M641 207H653'));
-  g.beginPath();g.arc(669,244,6.6,0,Math.PI*2);g.fill();g.restore();
-}
 function makeBase(t,img){
   const surface=document.createElement('canvas');surface.width=t.w;surface.height=t.h;
   const g=surface.getContext('2d');g.drawImage(img,0,0,t.w,t.h);
-  if(t===templates.rise)drawLettering(g);
   t.base=surface;
   const thumb=document.createElement('canvas');thumb.width=80;thumb.height=80;
   const s=Math.min(80/t.w,80/t.h);

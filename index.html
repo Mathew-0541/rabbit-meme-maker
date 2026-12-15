@@ -1,19 +1,114 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>하아?하아???</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div class="brand"><span class="mark">✳</span>하아?하아???</div><div class="export-actions"><button id="copyImage" disabled>이미지 복사</button><button id="save" class="primary" disabled>↓ &nbsp; PNG 저장</button><span id="copyStatus" role="status"></span></div></header>
-<main><section class="workspace"><div class="heading"><h1>편집 캔버스</h1><span id="dimensions"></span></div><div id="stage"><div id="board"><canvas id="art" aria-label="토끼 짤 미리보기. 문구나 이미지를 끌어 이동하세요."></canvas><div id="frame" hidden></div></div></div><p class="hint">안쪽을 끌어 이동 · 모서리로 비율 조절 · 변으로 폭이나 높이 조절 · 이미지 손잡이를 반대편 너머로 끌어 반전 · 모서리 바깥이나 위쪽 원을 끌어 회전</p></section>
-<aside><h2>편집 도구</h2><p class="upload-hint">이미지 파일을 페이지 어디에나 끌어다 놓거나, 복사한 이미지를 Ctrl+V (Mac은 ⌘V)로 붙여넣으세요.</p><div class="add"><button id="addText">Ｔ &nbsp;문구 추가</button><button id="addImage">▧ &nbsp;이미지 추가</button></div><input id="file" type="file" accept="image/*" multiple hidden>
-<div id="properties"><div id="textOptions"><label for="caption">문구</label><textarea id="caption" rows="3" placeholder="원하는 문구를 입력하세요"></textarea><label for="color">글자 색상</label><div class="colors"><input id="color" type="color"><output id="hex"></output></div>
-<label><input id="outline" type="checkbox"> 문구 테두리</label>
-<div id="outlineOptions" hidden><label for="outlineColor">테두리 색상</label>
-<div class="colors"><input id="outlineColor" type="color" value="#ffffff"><output id="outlineHex" for="outlineColor"></output></div></div></div>
-<div id="imageColors" hidden>
-<label for="hue">색조 <output id="hueValue" for="hue">0°</output></label>
-<input id="hue" type="range" min="-180" max="180" value="0">
-<label for="saturation">채도 <output id="saturationValue" for="saturation">100%</output></label>
-<input id="saturation" type="range" min="0" max="200" value="100">
-<button id="resetColors" type="button">원래 색으로</button>
-</div>
-<label id="removeBgRow" hidden><input type="checkbox" id="removeBg"> 가장자리 배경 제거</label></div>
-<div class="layerhead"><h2>레이어</h2><button id="del">선택 삭제</button></div><p class="upload-hint">손잡이를 끌어 순서를 바꾸세요. 위쪽 레이어가 앞에 보여요.</p><div id="layers"></div><button id="drop">＋ &nbsp; 이미지를 여기에 놓거나 선택하세요</button><p role="status" id="status"></p></aside></main>
-<footer class="site-credit">매튜 만듦.</footer>
-<script src="template.js"></script><script src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>짤 공작소 · 매튜</title>
+  <meta name="description" content="이거 뜬다, 하아?하아???, 별말씀을! 세 가지 짤에 문구와 이미지를 더해 보세요.">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="layout.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <h1><img src="assets/icon.svg" alt="" width="48" height="48">짤 공작소</h1>
+    <div class="actions">
+      <button id="copyImage" disabled><i data-icon="copy"></i><span><span class="desktop">이미지 </span>복사</span></button>
+      <button id="save" class="primary" disabled><i data-icon="save"></i>PNG 저장</button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <nav role="tablist" aria-label="짤 선택">
+      <button id="tab-rise" class="template" role="tab" data-id="rise" aria-selected="true" aria-controls="editor">
+        <span class="portrait"><img src="assets/rise.png" alt=""></span><span>이거 뜬다<span class="dot">.</span></span><i data-icon="tick"></i>
+      </button>
+      <button id="tab-rabbit" class="template" role="tab" data-id="rabbit" aria-selected="false" aria-controls="editor" tabindex="-1">
+        <span class="portrait"><img src="assets/rabbit.png" alt=""></span><span>하아?하아???</span><i data-icon="tick"></i>
+      </button>
+      <button id="tab-star" class="template" role="tab" data-id="star" aria-selected="false" aria-controls="editor" tabindex="-1">
+        <span class="portrait"><img src="assets/star.png" alt=""></span><span>별말씀을!</span><i data-icon="tick"></i>
+      </button>
+    </nav>
+    <div id="editor" role="tabpanel" aria-labelledby="tab-rise">
+      <section class="preview panel" aria-label="짤 미리보기">
+        <div class="bar">
+          <h2>미리보기</h2><span id="dimensions"></span>
+          <div class="history">
+            <button class="icon" id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled><i data-icon="undo"></i></button>
+            <button class="icon" id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled><i data-icon="redo"></i></button>
+            <span></span>
+            <button class="quiet" id="reset" title="이 짤만 처음 상태로 되돌리기"><i data-icon="reset"></i>초기화</button>
+          </div>
+        </div>
+        <div id="stage">
+          <div id="board">
+            <canvas id="art" width="1254" height="1254" tabindex="0" role="img" aria-label="짤 미리보기"></canvas>
+            <div id="frame" hidden></div>
+          </div>
+          <div id="dropCover" hidden><i data-icon="upload"></i>여기에 이미지를 놓으세요</div>
+        </div>
+        <p class="hint"><i data-icon="pointer"></i><span id="hint">문구나 이미지를 추가한 뒤 원하는 위치로 끌어 보세요.</span></p>
+      </section>
+      <aside class="panel tools" aria-label="편집 도구">
+        <h2>편집 도구</h2>
+        <div class="add">
+          <button id="addText"><i data-icon="type"></i>문구 추가</button>
+          <button id="addImage"><i data-icon="image"></i>이미지 추가</button>
+        </div>
+        <input type="file" accept="image/*" multiple hidden id="file">
+        <div id="properties">
+          <div id="textOptions">
+            <div class="row">
+              <label for="caption" id="textLabel">문구</label>
+              <div class="seg" id="bubbleSwitch" hidden>
+                <button data-side="left">왼쪽</button><button data-side="right">오른쪽</button>
+              </div>
+              <span id="count"></span>
+            </div>
+            <textarea id="caption" maxlength="300" spellcheck="false" rows="2" placeholder="원하는 문구를 입력하세요"></textarea>
+            <p id="warning" role="alert" hidden></p>
+            <div class="row" id="directionRow" hidden>
+              <span>읽는 방향</span>
+              <div class="seg"><button data-dir="horizontal">가로쓰기</button><button data-dir="vertical">세로쓰기</button></div>
+            </div>
+            <div class="row"><label for="size">글자 크기</label><output id="sizeValue" for="size">64 px</output></div>
+            <input id="size" type="range" min="12" max="160" value="64">
+            <div class="row"><label for="color">글자 색상</label></div>
+            <div class="swatches" id="colors">
+              <label class="rainbow" title="직접 색상 선택"><input type="color" id="color" aria-label="글자 색상 직접 선택"></label>
+            </div>
+            <div class="row outline">
+              <label for="outline">글자 테두리</label>
+              <label id="outlineOptions" hidden>색상<input type="color" id="outlineColor" aria-label="테두리 색상" value="#ffffff"></label>
+              <input id="outline" type="checkbox" role="switch">
+            </div>
+          </div>
+          <div id="imageColors" hidden>
+            <div class="row"><label for="imageSize">이미지 크기</label><output id="imageSizeValue" for="imageSize"></output></div>
+            <input type="range" id="imageSize" min="4" max="180">
+            <div class="row"><label for="hue">색조</label><output id="hueValue" for="hue"></output></div>
+            <input type="range" id="hue" min="-180" max="180">
+            <div class="row"><label for="saturation">채도</label><output id="saturationValue" for="saturation"></output></div>
+            <input type="range" id="saturation" min="0" max="200">
+            <div class="row outline"><label for="removeBg">가장자리 배경 제거</label><input id="removeBg" type="checkbox" role="switch"></div>
+            <div class="adjustments"><button id="flip"><i data-icon="flip"></i>좌우 반전</button><button id="resetColors">색상 초기화</button></div>
+          </div>
+        </div>
+        <div class="layerhead">
+          <h2>레이어</h2><button class="quiet" id="del" disabled><i data-icon="trash"></i><span>선택 삭제</span></button>
+        </div>
+        <div id="layers"></div>
+        <div class="base"><span class="layer-preview"><img id="mini" alt=""></span><span id="baseName">배경</span><i data-icon="lock"></i></div>
+        <p class="paste-hint">이미지를 끌어 놓거나 <kbd id="pasteKey">Ctrl + V</kbd>로 붙여넣을 수 있어요.</p>
+      </aside>
+    </div>
+    <footer><span>매튜 만듦.</span><span><i data-icon="lock"></i>문구와 이미지는 이 브라우저에서만 처리돼요.</span></footer>
+  </main>
+  <div id="status" role="status" aria-live="polite"></div>
+  <dialog id="manual"><form method="dialog"><h2>완성된 짤</h2><button class="quiet">닫기</button></form>
+    <p>이미지를 길게 누르거나 우클릭해서 복사하거나 저장하세요.</p><img id="result" alt="완성된 짤"></dialog>
+  <noscript>짤을 편집하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</body>
+</html>

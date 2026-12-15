@@ -1,6 +1,6 @@
-# 짤 공작소
+# 치이카와 짤 공작소
 
-[짤 공작소 열기](https://mathew-0541.github.io/rabbit-meme-maker/)
+[치이카와 짤 공작소 열기](https://mathew-0541.github.io/rabbit-meme-maker/)
 
 상단에서 짤을 선택하세요. 탭을 옮겨도 작업 내용과 실행 취소 기록이 각각 유지됩니다. 새로고침하거나 창을 닫으면 초기화됩니다.
 

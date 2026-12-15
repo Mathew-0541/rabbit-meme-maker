@@ -146,4 +146,5 @@ form{justify-content:space-between}
  .quiet{padding:0 3px;font-size:.813rem}.hint{letter-spacing:-.04em}.swatches{justify-content:space-between;gap:6px}
  .bar{padding:0 10px}.template,.template[aria-selected=true]{font-size:.82rem}#board{width:min(100%,calc(37svh * var(--ratio,1)))}
 }
-@media(max-width:365px){.history>span,#dimensions,.actions i[data-icon]{display:none}.swatches button,.rainbow{width:24px;height:24px}h1{font-size:1rem}}
+@media(max-width:420px){.actions i[data-icon]{display:none}.actions button{padding:0 8px}h1{font-size:1.08rem;word-break:keep-all}}
+@media(max-width:365px){.history>span,#dimensions{display:none}.swatches button,.rainbow{width:24px;height:24px}h1{font-size:1rem}h1 img{width:28px;height:28px}}
